@@ -98,11 +98,30 @@ export default function App() {
     <div className="course-card-body"><p className="course-description">{c.description||'Your personal learning playlist'}</p><div className="progress-meta"><span>{countCompleted(c)} of {c.videos.length} videos completed</span><b>{progress(c)}%</b></div><div className="progress-track"><div style={{width:`${progress(c)}%`,background:`linear-gradient(90deg,${c.color},#d99acb)`}}/></div><div className="course-card-footer"><span className="muted-small"><Youtube size={14}/> YouTube playlist</span><button className="button button-dark button-small" onClick={()=>goDetail(c.id)}>Continue <ArrowUpRight size={14}/></button></div></div>
   </article>;
 
-  const heatDays=useMemo(()=>{const end=new Date();const start=new Date(end);start.setDate(end.getDate()-181);start.setDate(start.getDate()-start.getDay());return Array.from({length:182},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const key=dayKey(d);return {key,count:data.activity[key]?.length||0,date:d};});},[data.activity]);
+  // Render 26 complete Sunday-to-Saturday weeks, anchored to the current week.
+  // This guarantees that TODAY is always included, including when today is Sunday.
+  const heatDays=useMemo(()=>{
+    const today=new Date(); today.setHours(12,0,0,0);
+    const start=new Date(today); start.setDate(today.getDate()-today.getDay()-25*7);
+    return Array.from({length:26*7},(_,i)=>{
+      const d=new Date(start); d.setDate(start.getDate()+i);
+      const key=dayKey(d);
+      return {key,count:data.activity[key]?.length||0,date:d,isToday:key===dayKey(today),isFuture:d>today};
+    });
+  },[data.activity]);
+  const heatMonthLabels=useMemo(()=>{
+    const labels:{week:number;label:string}[]=[];
+    for(let week=0;week<26;week++){
+      const d=heatDays[week*7]?.date;
+      if(d && (week===0 || d.getMonth()!==heatDays[(week-1)*7]?.date.getMonth()))
+        labels.push({week:week+1,label:d.toLocaleDateString('en',{month:'short'})});
+    }
+    return labels;
+  },[heatDays]);
   const heatmap=(compact=false)=><div className={`heatmap ${compact?'heatmap-compact':''}`}>
-    <div className="heat-months">{Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-181);d.setDate(d.getDate()-d.getDay()+i*28);return <span key={i}>{d.toLocaleDateString('en',{month:'short'})}</span>})}</div>
-    <div className="heat-grid">{heatDays.map((d,i)=><button key={d.key} className={`heat-cell level-${Math.min(d.count,4)} ${selectedDay===d.key&&!compact?'heat-selected':''}`} title={`${d.key}: ${d.count} completed videos`} onClick={()=>{setSelectedDay(d.key);if(compact)navigate('tracker');}} aria-label={`${d.key}: ${d.count} completed videos`}/>)}</div>
-    <div className="heat-legend"><span>Less</span>{[0,1,2,3,4].map(n=><i key={n} className={`heat-cell level-${n}`}/>)}<span>More</span></div>
+    <div className="heat-months">{heatMonthLabels.map(item=><span key={`${item.week}-${item.label}`} style={{gridColumnStart:item.week}}>{item.label}</span>)}</div>
+    <div className="heat-grid">{heatDays.map(d=><button key={d.key} type="button" disabled={d.isFuture} className={`heat-cell level-${Math.min(d.count,4)} ${d.isToday?'heat-today':''} ${selectedDay===d.key&&!compact?'heat-selected':''}`} title={`${d.key}${d.isToday?' · Today':''}: ${d.count} completed ${d.count===1?'video':'videos'}${d.isFuture?' · Upcoming':''}`} onClick={()=>{setSelectedDay(d.key);if(compact)navigate('tracker');}} aria-label={`${d.key}${d.isToday?', today':''}: ${d.count} completed videos`}/>)}</div>
+    <div className="heat-legend"><span>Less</span>{[0,1,2,3,4].map(n=><i key={n} className={`heat-cell level-${n}`}/>)}<span>More</span><span className="today-key"><i/> Today</span></div>
   </div>;
 
   return <div className="app-shell">
