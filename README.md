@@ -1,4 +1,4 @@
-# Learnspace — Personal Course Tracker
+# Learnspace — Personal Course Tracker (JUST MADE FOR MY TRACKING USE)
 
 A responsive React + Vite app for organising YouTube playlists into courses and tracking lesson completion, streaks and daily learning activity.
 
